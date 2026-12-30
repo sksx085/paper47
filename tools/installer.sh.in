@@ -1,0 +1,48 @@
+#!/bin/bash
+# Paper47 — standalone macOS installer. All files are embedded below as plain text.
+# It stages the skill, verifies it, then installs for this user only. No network or sudo.
+set -euo pipefail
+umask 077
+if [[ -z "${HOME:-}" || "$HOME" != /* || "$HOME" = / ]]; then
+  echo "未找到有效的个人目录，安装已停止。" >&2
+  exit 1
+fi
+root="$HOME/.agents/skills"
+target="$root/paper47"
+other="${CODEX_HOME:-$HOME/.codex}/skills/paper47"
+/bin/mkdir -p "$root"
+stage="$(/usr/bin/mktemp -d "$HOME/.agents/.paper47-install.XXXXXXXX")"
+cleanup_paper47() {
+  if [[ -n "$stage" && "$stage" == "$HOME/.agents/.paper47-install."* ]]; then
+    /bin/rm -rf -- "$stage"
+  fi
+}
+trap cleanup_paper47 EXIT
+trap 'exit 1' HUP INT TERM
+/bin/mkdir -p "$stage/paper47/agents" "$stage/paper47/references" "$stage/paper47/scripts"
+(
+cd "$stage/paper47"
+@@PAPER47_PAYLOAD@@
+PAPER47_SHA256
+)
+usage_paper47() {
+  printf '%s\n' '打开 Codex 新对话，输入 $paper47 即可使用。' '例如  $paper47 请核对这篇论文的摘要和实验表。'
+}
+for folder in "$target" "$other"; do
+  if [[ -e "$folder" || -L "$folder" ]]; then
+    if [[ -d "$folder" && ! -L "$folder" ]] && /usr/bin/diff -qr "$stage/paper47" "$folder" >/dev/null; then
+      printf 'Paper47 已安装，内容相同。原目录保持不变。\n%s\n' "$folder"
+      usage_paper47
+      exit 0
+    fi
+    printf '发现同名文件或不同版本，为保留原内容，未覆盖。\n%s\n' "$folder" >&2
+    exit 2
+  fi
+done
+/bin/mv -n "$stage/paper47" "$root/"
+if [[ -d "$stage/paper47" || ! -f "$target/SKILL.md" ]]; then
+  echo "无法完成安装，请检查目标文件夹。" >&2
+  exit 1
+fi
+printf 'Paper47 科研论文写作安装完成。\n%s\n' "$target"
+usage_paper47

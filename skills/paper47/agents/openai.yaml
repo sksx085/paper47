@@ -1,0 +1,4 @@
+interface:
+  display_name: "Paper47 科研论文写作"
+  short_description: "从选题到返修的 47 项科研写作任务，逐项核对论点、文献与实验数据"
+  default_prompt: "用 $paper47 核对实验表与摘要，指出证据不足的结论并给出可直接替换的表述。"
